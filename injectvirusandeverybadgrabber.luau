@@ -115,6 +115,9 @@ local function removeMorph(player)
     end)
     pcall(function() data.model:Destroy() end)
     pcall(restoreCharacter, data)
+    pcall(function()
+        if data.stepVolume then data.root.Running.Volume = data.stepVolume end
+    end)
 end
 
 local function applyMorph(player, character)
@@ -262,6 +265,12 @@ connections[#connections + 1] = RunService.Heartbeat:Connect(function()
         if not player.Parent or not data.character.Parent or not data.humanoid.Parent or not data.root.Parent or not data.model.Parent then
             removeMorph(player)
         else
+            local step = data.root:FindFirstChild("Running")
+            if step and step:IsA("Sound") then
+                data.stepVolume = data.stepVolume or step.Volume
+                step.Volume = 0
+            end
+
             local isMoving = data.humanoid.MoveDirection.Magnitude > 0.05
             local speed = data.root.AssemblyLinearVelocity.Magnitude
             if isMoving and speed > 0.5 then
