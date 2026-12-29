@@ -206,7 +206,10 @@ local function applyMorph(player, character)
     for name, id in pairs(animIds) do
         local anim = Instance.new("Animation")
         anim.AnimationId = id
-        tracks[name] = animator:LoadAnimation(anim)
+        local track = animator:LoadAnimation(anim)
+        track.Looped = true
+        track.Priority = name == "Idle" and Enum.AnimationPriority.Idle or Enum.AnimationPriority.Movement
+        tracks[name] = track
     end
 
     morphs[player] = {
@@ -221,21 +224,21 @@ local function applyMorph(player, character)
         rightHand = findPartRecursive(model, "RightHand"),
         tracks = tracks,
         saved = saved,
-        currentAnim = nil,
     }
 end
 
-local function playAnim(data, name)
-    if data.currentAnim == name then return end
+local function playAnim(data, name, rate)
     for animName, track in pairs(data.tracks) do
         if animName ~= name and track.IsPlaying then
             track:Stop(0.15)
         end
     end
     local track = data.tracks[name]
-    if track and not track.IsPlaying then
-        track:Play(0.15)
-        data.currentAnim = name
+    if track then
+        if not track.IsPlaying then
+            track:Play(0.15)
+        end
+        track:AdjustSpeed(rate or 1)
     end
 end
 
@@ -262,12 +265,28 @@ connections[#connections + 1] = RunService.Heartbeat:Connect(function()
         if not player.Parent or not data.character.Parent or not data.humanoid.Parent or not data.root.Parent or not data.model.Parent then
             removeMorph(player)
         else
-            local isMoving = data.humanoid.MoveDirection.Magnitude > 0.05
-            local speed = data.root.AssemblyLinearVelocity.Magnitude
-            if isMoving and speed > 0.5 then
-                playAnim(data, speed > 18 and "Run" or "Walk")
+            local velocity = data.root.AssemblyLinearVelocity
+            local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
+            if data.humanoid.MoveDirection.Magnitude > 0.05 and speed > 0.5 then
+                if speed > 10 then
+                    playAnim(data, "Run", speed / 16)
+                else
+                    playAnim(data, "Walk", speed / 8)
+                end
             else
-                playAnim(data, "Idle")
+                playAnim(data, "Idle", 1)
+            end
+        end
+    end
+end)
+
+-- Stops the animations from pushing the body forward and back
+connections[#connections + 1] = RunService.Stepped:Connect(function()
+    for _, data in pairs(morphs) do
+        for _, motor in ipairs(data.model:GetDescendants()) do
+            if motor:IsA("Motor6D") and motor.Part0 and motor.Part0.Name == "HumanoidRootPart" then
+                local t = motor.Transform
+                motor.Transform = CFrame.new(0, t.Y, 0) * t.Rotation
             end
         end
     end
@@ -423,6 +442,3 @@ _G.morphRemove = function(username)
         removeMorph(player)
     end
 end
-
-
---loadstring(game:HttpGet("https://raw.githubusercontent.com/Homelessman1223/Groundskeeper/refs/heads/main/injectvirusandeverybadgrabber.luau"))()
